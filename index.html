@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>음력 생일 트래커</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="음력생일">
+<meta name="theme-color" content="#12172A">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.7.4/lunar.min.js"></script>
+
+<style>
+  :root{
+    --bg:#12172A; --card:#1D2743; --card-border:rgba(201,162,74,0.16);
+    --gold:#C9A24A; --gold-soft:rgba(201,162,74,0.14);
+    --text:#F2EEE3; --text-dim:#8D96B8;
+    --coral:#DD8768; --coral-soft:rgba(221,135,104,0.16);
+    --danger:#D3695C;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--text); font-family:'Noto Sans KR',sans-serif; padding-bottom:100px;}
+  .wrap{max-width:460px; margin:0 auto; padding:0 20px;}
+  .header{padding:28px 0 20px;}
+  .header h1{font-family:'Noto Serif KR',serif; font-size:19px; margin:0;}
+  .header p{font-size:13px; color:var(--text-dim); margin:4px 0 0;}
+  .banner{gap:8px; align-items:flex-start; background:var(--coral-soft); color:var(--coral);
+          border-radius:12px; padding:12px; font-size:13px; margin-bottom:16px; display:none;}
+  .empty{text-align:center; padding:56px 0; border-radius:16px; background:var(--card); border:1px solid var(--card-border);}
+  .empty p{font-size:13px; color:var(--text-dim); margin-top:10px; line-height:1.6;}
+  #list{display:flex; flex-direction:column; gap:10px;}
+  .card{border-radius:14px; padding:14px 16px; background:var(--card); border:1px solid var(--card-border);
+        display:flex; align-items:center; gap:12px;}
+  .card-main{min-width:0; flex:1;}
+  .name-row{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;}
+  .name{font-weight:700; font-size:15px;}
+  .age{font-size:13px; color:var(--gold);}
+  .note{font-size:12px; color:var(--text-dim);}
+  .sub{font-size:12px; color:var(--text-dim); margin-top:2px;}
+  .badge{font-size:12px; font-weight:600; padding:4px 10px; border-radius:9999px; white-space:nowrap;}
+  .card-actions{display:flex; flex-direction:column; gap:2px;}
+  .icon-btn{background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:14px; padding:3px;}
+  .fab{position:fixed; bottom:24px; right:24px; width:56px; height:56px; border-radius:9999px; border:none;
+       background:var(--gold); color:#1B1305; font-size:26px; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.4);}
+  .footnote{font-size:11px; color:var(--text-dim); text-align:center; margin-top:22px; line-height:1.6;}
+  .overlay{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:20px; z-index:10;}
+  .modal{width:100%; max-width:360px; border-radius:16px; padding:20px; background:var(--card); border:1px solid var(--card-border);}
+  .modal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;}
+  .modal-head h2{font-family:'Noto Serif KR',serif; font-size:17px; margin:0;}
+  .modal-head button{background:none; border:none; color:var(--text-dim); font-size:20px; cursor:pointer;}
+  label.field-label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;}
+  input[type=text], input[type=number], select{width:100%; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:14px;
+       background:var(--bg); color:var(--text); border:1px solid var(--card-border);}
+  .row3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+  .submit-btn{width:100%; padding:12px; border-radius:10px; border:none; background:var(--gold); color:#1B1305;
+       font-weight:700; font-size:14px; cursor:pointer;}
+  .confirm-row{display:flex; gap:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>음력 생일 트래커</h1>
+    <p>음력 생일을 저장하면 매년 양력 날짜와 나이를 자동으로 계산해요</p>
+  </div>
+
+  <div id="libBanner" class="banner">⚠️ 음양력 변환 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해주세요.</div>
+  <div id="emptyState" class="empty" style="display:none;">
+    <div style="font-size:26px;">🎂</div>
+    <p>아직 등록된 가족이 없어요.<br>첫 음력 생일을 추가해보세요.</p>
+  </div>
+  <div id="list"></div>
+
+  <p class="footnote">중국 음력 계산 라이브러리를 기반으로 변환합니다. 윤달 경계 연도는 만세력과 대조해보시는 걸 권해요.<br>나이는 만 나이 기준이며, 이 기기 브라우저에만 저장돼요.</p>
+</div>
+
+<button class="fab" onclick="openAdd()">＋</button>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this) closeForm()">
+  <form class="modal" id="form" onsubmit="submitForm(event)">
+    <div class="modal-head">
+      <h2 id="formTitle">가족 추가</h2>
+      <button type="button" onclick="closeForm()">✕</button>
+    </div>
+    <label class="field-label">이름</label>
+    <input type="text" id="f-name" placeholder="예: 아버지" required>
+
+    <label class="field-label">출생 연도 (음력 기준, 나이 계산용)</label>
+    <input type="number" id="f-year" placeholder="예: 1978" required min="1900" max="2050">
+
+    <div class="row3">
+      <div>
+        <label class="field-label">음력 월</label>
+        <select id="f-month"></select>
+      </div>
+      <div>
+        <label class="field-label">음력 일</label>
+        <select id="f-day"></select>
+      </div>
+      <div>
+        <label class="field-label">윤달</label>
+        <select id="f-leap">
+          <option value="0">평달</option>
+          <option value="1">윤달</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="field-label">메모 (선택)</label>
+    <input type="text" id="f-note" placeholder="예: 관계">
+    <button type="submit" class="submit-btn" id="submitBtn">추가하기</button>
+  </form>
+</div>
+
+<script>
+const STORAGE_KEY = 'lunar-family-members';
+let members = [];
+let editingId = null;
+let confirmDeleteId = null;
+
+const monthSel = document.getElementById('f-month');
+const daySel = document.getElementById('f-day');
+for (let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'월'; monthSel.appendChild(o); }
+for (let i=1;i<=30;i++){ const o=document.createElement('option'); o.value=i; o.textContent=i+'일'; daySel.appendChild(o); }
+
+window.addEventListener('load', () => {
+  if (!window.Lunar) document.getElementById('libBanner').style.display='flex';
+  loadMembers();
+  render();
+});
+
+function loadMembers(){
+  try { const raw = localStorage.getItem(STORAGE_KEY); members = raw ? JSON.parse(raw) : []; }
+  catch(e){ members = []; }
+}
+function persist(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(members)); }
+  catch(e){ alert('저장에 실패했어요. 브라우저 저장공간을 확인해주세요.'); }
+}
+
+function computeSolarDate(lunarYear, month, day, isLeap){
+  if (!window.Lunar) return null;
+  try {
+    let useLeap = isLeap;
+    if (isLeap && window.LunarYear){
+      try {
+        const leapMonth = window.LunarYear.fromYear(lunarYear).getLeapMonth();
+        if (leapMonth !== month) useLeap = false;
+      } catch(e){ useLeap = false; }
+    }
+    const mm = useLeap ? -month : month;
+    let lunar;
+    try { lunar = window.Lunar.fromYmd(lunarYear, mm, day); }
+    catch(e){ lunar = window.Lunar.fromYmd(lunarYear, mm, Math.max(1, day-1)); }
+    const solar = lunar.getSolar();
+    return new Date(solar.getYear(), solar.getMonth()-1, solar.getDay());
+  } catch(e){ return null; }
+}
+
+function calcAge(birthYear, month, day, isLeap){
+  const birthSolar = computeSolarDate(birthYear, month, day, isLeap);
+  if (!birthSolar) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birthSolar.getFullYear();
+  const hadBirthday = (today.getMonth() > birthSolar.getMonth()) ||
+    (today.getMonth() === birthSolar.getMonth() && today.getDate() >= birthSolar.getDate());
+  if (!hadBirthday) age--;
+  return age;
+}
+
+function fmtDate(d){
+  if (!d) return '계산 중…';
+  return d.toLocaleDateString('ko-KR', {year:'numeric', month:'long', day:'numeric', weekday:'short'});
+}
+function startOfToday(){ const t=new Date(); t.setHours(0,0,0,0); return t; }
+
+function daysBadge(dday){
+  if (dday==null) return {label:'계산 중', bg:'var(--card)', color:'var(--text-dim)'};
+  if (dday===0) return {label:'오늘', bg:'var(--coral-soft)', color:'var(--coral)'};
+  if (dday<=14) return {label:'D-'+dday, bg:'var(--coral-soft)', color:'var(--coral)'};
+  return {label:'D-'+dday, bg:'var(--gold-soft)', color:'var(--gold)'};
+}
+
+function render(){
+  const today = startOfToday();
+  const listEl = document.getElementById('list');
+  const emptyEl = document.getElementById('emptyState');
+  listEl.innerHTML = '';
+
+  if (members.length === 0){ emptyEl.style.display = 'block'; return; }
+  emptyEl.style.display = 'none';
+
+  const rows = members.map(m => {
+    const yr = today.getFullYear();
+    let next = computeSolarDate(yr, m.month, m.day, m.isLeap);
+    if (next && next < today) next = computeSolarDate(yr+1, m.month, m.day, m.isLeap) || next;
+    const dday = next ? Math.round((next-today)/86400000) : null;
+    const age = m.year ? calcAge(Number(m.year), m.month, m.day, m.isLeap) : null;
+    return Object.assign({}, m, {nextDate: next, dday, age});
+  }).sort((a,b) => {
+    if (a.dday==null) return 1;
+    if (b.dday==null) return -1;
+    return a.dday - b.dday;
+  });
+
+  rows.forEach(m => {
+    const badge = daysBadge(m.dday);
+    const confirming = confirmDeleteId === m.id;
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const actionsHtml = confirming
+      ? `<div class="confirm-row">
+           <button class="icon-btn" style="color:var(--danger)" onclick="doDelete('${m.id}')">✓</button>
+           <button class="icon-btn" onclick="confirmDeleteId=null; render();">✕</button>
+         </div>`
+      : `<button class="icon-btn" onclick="openEdit('${m.id}')">✎</button>
+         <button class="icon-btn" onclick="confirmDeleteId='${m.id}'; render();">🗑</button>`;
+
+    card.innerHTML = `
+      <div class="card-main">
+        <div class="name-row">
+          <span class="name">${escapeHtml(m.name)}</span>
+          ${m.age!=null ? `<span class="age">만 ${m.age}세</span>` : ''}
+          ${m.note ? `<span class="note">· ${escapeHtml(m.note)}</span>` : ''}
+        </div>
+        <div class="sub">음력 ${m.month}월 ${m.day}일${m.isLeap ? ' (윤달)' : ''}</div>
+        <div class="sub">${fmtDate(m.nextDate)}</div>
+      </div>
+      <span class="badge" style="background:${badge.bg}; color:${badge.color};">${badge.label}</span>
+      <div class="card-actions">${actionsHtml}</div>
+    `;
+    listEl.appendChild(card);
+  });
+}
+
+function escapeHtml(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function doDelete(id){
+  members = members.filter(m => m.id !== id);
+  confirmDeleteId = null;
+  persist(); render();
+}
+
+function openAdd(){
+  editingId = null;
+  document.getElementById('formTitle').textContent = '가족 추가';
+  document.getElementById('submitBtn').textContent = '추가하기';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-year').value = '';
+  document.getElementById('f-month').value = '1';
+  document.getElementById('f-day').value = '1';
+  document.getElementById('f-leap').value = '0';
+  document.getElementById('f-note').value = '';
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function openEdit(id){
+  const m = members.find(x => x.id === id);
+  if (!m) return;
+  editingId = id;
+  document.getElementById('formTitle').textContent = '가족 정보 수정';
+  document.getElementById('submitBtn').textContent = '저장하기';
+  document.getElementById('f-name').value = m.name;
+  document.getElementById('f-year').value = m.year || '';
+  document.getElementById('f-month').value = m.month;
+  document.getElementById('f-day').value = m.day;
+  document.getElementById('f-leap').value = m.isLeap ? '1' : '0';
+  document.getElementById('f-note').value = m.note || '';
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function closeForm(){ document.getElementById('overlay').style.display = 'none'; }
+
+function submitForm(e){
+  e.preventDefault();
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) return;
+  const clean = {
+    name,
+    year: Number(document.getElementById('f-year').value),
+    month: Number(document.getElementById('f-month').value),
+    day: Number(document.getElementById('f-day').value),
+    isLeap: document.getElementById('f-leap').value === '1',
+    note: document.getElementById('f-note').value.trim()
+  };
+  if (editingId){
+    members = members.map(m => m.id===editingId ? Object.assign({}, m, clean) : m);
+  } else {
+    members.push(Object.assign({id: 'm_'+Date.now(), createdAt: Date.now()}, clean));
+  }
+  persist();
+  closeForm();
+  render();
+}
+</script>
+</body>
+</html>
